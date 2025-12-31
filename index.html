@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ドッジェム (Dodgem) - サイズ選択</title>
+    <style>
+        :root {
+            --cell-size: 80px;
+            /* JSで動的に書き換えます */
+            --board-size: 3;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #2c3e50;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            margin: 10px 0;
+            font-size: 1.8rem;
+        }
+
+        /* 設定エリア */
+        .settings-bar {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            color: #333;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        select {
+            padding: 8px;
+            font-size: 1rem;
+            border-radius: 5px;
+        }
+
+        .btn-start {
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-size: 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .btn-start:hover {
+            background-color: #27ae60;
+        }
+
+        /* ステータスバー */
+        .status-bar {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 30px;
+            margin-bottom: 20px;
+            font-size: 1rem;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .turn-indicator {
+            font-weight: bold;
+            padding: 5px 15px;
+            border-radius: 15px;
+            transition: background-color 0.3s;
+        }
+
+        .turn-blue {
+            background-color: #3498db;
+            color: white;
+            box-shadow: 0 0 10px #3498db;
+        }
+
+        .turn-red {
+            background-color: #e74c3c;
+            color: white;
+            box-shadow: 0 0 10px #e74c3c;
+        }
+
+        .game-board-wrapper {
+            position: relative;
+            padding: 20px;
+            background: #34495e;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 盤面グリッド */
+        .board {
+            display: grid;
+            /* CSS変数を使ってサイズを動的に変更 */
+            grid-template-columns: repeat(var(--board-size), var(--cell-size));
+            grid-template-rows: repeat(var(--board-size), var(--cell-size));
+            gap: 8px;
+            background-color: #34495e;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: #ecf0f1;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: default;
+        }
+
+        /* 駒のデザイン */
+        .piece {
+            width: 75%;
+            height: 75%;
+            border-radius: 50%;
+            border: 3px solid rgba(0, 0, 0, 0.2);
+            box-sizing: border-box;
+            transition: transform 0.2s;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .piece::after {
+            content: '➜';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            /* フォントサイズもセルサイズに合わせて調整 */
+            font-size: calc(var(--cell-size) * 0.4);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .piece.blue {
+            background-color: #3498db;
+        }
+
+        .piece.red {
+            background-color: #e74c3c;
+        }
+
+        .piece.red::after {
+            transform: translate(-50%, -50%) rotate(-90deg);
+        }
+
+        /* ハイライト */
+        .highlight-move {
+            background-color: #81ecec !important;
+            cursor: pointer;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .highlight-exit {
+            background-color: #ffeaa7 !important;
+            border: 2px dashed #fdcb6e;
+        }
+
+        .selected {
+            box-shadow: 0 0 15px white, inset 0 0 5px rgba(0, 0, 0, 0.5);
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        /* ゴールエリアのラベル */
+        .exit-label {
+            position: absolute;
+            font-size: 0.8rem;
+            color: #95a5a6;
+            font-weight: bold;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .exit-top {
+            top: -25px;
+            left: 0;
+            width: 100%;
+        }
+
+        .exit-right {
+            right: -30px;
+            top: 0;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            width: 30px;
+            writing-mode: vertical-rl;
+        }
+
+        .rules {
+            margin-top: 20px;
+            max-width: 90%;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        .win-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            display: none;
+        }
+
+        .win-content {
+            background: white;
+            color: #333;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            width: 80%;
+            max-width: 400px;
+        }
+
+        .win-content h2 {
+            margin-top: 0;
+            font-size: 2rem;
+        }
+
+        button.restart-btn {
+            background: #2c3e50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.2rem;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>ドッジェム (Dodgem)</h1>
+
+    <div class="settings-bar">
+        <label for="board-size">サイズ:</label>
+        <select id="board-size-select">
+            <option value="3" selected>3 x 3 (簡単)</option>
+            <option value="4">4 x 4 (普通)</option>
+            <option value="5">5 x 5 (難しい)</option>
+            <option value="6">6 x 6 (激ムズ)</option>
+        </select>
+
+        <label for="game-mode">モード:</label>
+        <select id="game-mode-select">
+            <option value="PvP" selected>対人戦 (2人)</option>
+            <option value="PvC">CPU戦 (1人)</option>
+        </select>
+
+        <button class="btn-start" onclick="startGame()">リセット</button>
+    </div>
+
+    <div class="status-bar">
+        <span>手番:</span>
+        <div id="turn-display" class="turn-indicator turn-blue">青 (BLUE)</div>
+        <div id="ai-status" style="margin-left: 10px; display: none; color: #f1c40f; font-weight: bold;">思考中...</div>
+    </div>
+
+    <div class="game-board-wrapper">
+        <div class="exit-label exit-top">🔴 赤ゴール</div>
+        <div class="exit-label exit-right">🔵 青ゴール</div>
+
+        <div class="board" id="board">
+        </div>
+    </div>
+
+    <div class="rules">
+        <strong>ルール:</strong>
+        <ul style="padding-left: 20px; margin: 5px 0;">
+            <li><strong>青</strong>は「右・上・下」に移動し、右端から脱出。</li>
+            <li><strong>赤</strong>は「上・左・右」に移動し、上端から脱出。</li>
+            <li>相手のマスには入れません。後ろには戻れません。</li>
+            <li><strong>勝利条件:</strong> 全ての駒を脱出させるか、相手の動きを完全に封じれば勝ち。</li>
+        </ul>
+    </div>
+
+    <div id="win-modal" class="win-modal">
+        <div class="win-content">
+            <h2 id="win-message">WINNER!</h2>
+            <p id="win-reason"></p>
+            <button class="restart-btn" onclick="startGame()">もう一度遊ぶ</button>
+        </div>
+    </div>
+
+    <script>
+        // 設定用変数
+        let BOARD_SIZE = 3;
+        const PLAYER_BLUE = 1; // プレイヤー (先攻)
+        const PLAYER_RED = 2;  // コンピュータ (後攻)
+        let GAME_MODE = 'PvP'; // 'PvP' or 'PvC'
+
+        // 状態
+        let board = [];
+        let currentPlayer = PLAYER_BLUE;
+        let selectedPiece = null;
+        let isComputerThinking = false; // AI思考中フラグ
+
+        const boardEl = document.getElementById('board');
+        const turnDisplay = document.getElementById('turn-display');
+        const aiStatus = document.getElementById('ai-status');
+        const winModal = document.getElementById('win-modal');
+        const winMessage = document.getElementById('win-message');
+        const winReason = document.getElementById('win-reason');
+        const sizeSelect = document.getElementById('board-size-select');
+        const modeSelect = document.getElementById('game-mode-select');
+
+        // ゲーム開始・リセット処理
+        function startGame() {
+            // 選択された設定を取得
+            BOARD_SIZE = parseInt(sizeSelect.value);
+            GAME_MODE = modeSelect.value;
+
+            // CSS変数を更新して盤面のレイアウトを調整
+            document.documentElement.style.setProperty('--board-size', BOARD_SIZE);
+
+            // サイズに応じてマスの大きさを調整 (最大6マスのとき小さくする)
+            // 画面幅が狭いデバイスも考慮して計算
+            let newSize = 80;
+            if (BOARD_SIZE === 4) newSize = 70;
+            if (BOARD_SIZE === 5) newSize = 60;
+            if (BOARD_SIZE === 6) newSize = 50;
+            document.documentElement.style.setProperty('--cell-size', `${newSize}px`);
+
+            initGameData();
+        }
+
+        // データ初期化
+        function initGameData() {
+            // NxNの空ボード作成
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+
+            // 初期配置の汎用化ロジック
+            // 青: 左列(0列目)に配置。ただし最下段(BOARD_SIZE-1, 0)は空ける。 -> 0 から N-2 まで
+            for (let r = 0; r < BOARD_SIZE - 1; r++) {
+                board[r][0] = PLAYER_BLUE;
+            }
+
+            // 赤: 下行(BOARD_SIZE-1行目)に配置。ただし左端(BOARD_SIZE-1, 0)は空ける。 -> 1 から N-1 まで
+            for (let c = 1; c < BOARD_SIZE; c++) {
+                board[BOARD_SIZE - 1][c] = PLAYER_RED;
+            }
+
+            currentPlayer = PLAYER_BLUE;
+            selectedPiece = null;
+            isComputerThinking = false;
+            winModal.style.display = 'none';
+            aiStatus.style.display = 'none';
+            updateTurnDisplay();
+            render();
+
+            checkComputerTurn();
+        }
+
+        // 描画
+        function render() {
+            boardEl.innerHTML = '';
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    cell.onclick = () => onCellClick(r, c);
+
+                    const pieceVal = board[r][c];
+                    if (pieceVal !== 0) {
+                        const piece = document.createElement('div');
+                        piece.className = `piece ${pieceVal === PLAYER_BLUE ? 'blue' : 'red'}`;
+
+                        if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+                            piece.classList.add('selected');
+                        }
+
+                        if (pieceVal === currentPlayer) {
+                            piece.style.cursor = 'pointer';
+                        } else {
+                            piece.style.cursor = 'default';
+                        }
+
+                        cell.appendChild(piece);
+                    }
+
+                    boardEl.appendChild(cell);
+                }
+            }
+
+            if (selectedPiece) {
+                showPossibleMoves(selectedPiece.r, selectedPiece.c);
+            }
+        }
+
+        function updateTurnDisplay() {
+            if (currentPlayer === PLAYER_BLUE) {
+                turnDisplay.textContent = "青 (BLUE) の手番";
+                turnDisplay.className = "turn-indicator turn-blue";
+            } else {
+                turnDisplay.textContent = "赤 (RED) の手番";
+                turnDisplay.className = "turn-indicator turn-red";
+            }
+        }
+
+        function onCellClick(r, c) {
+            // コンピュータ思考中は操作不可
+            if (isComputerThinking) return;
+
+            // PvCモードでコンピュータの手番のときは操作不可
+            if (GAME_MODE === 'PvC' && currentPlayer === PLAYER_RED) return;
+
+            const val = board[r][c];
+
+            // 移動先（ハイライトされたセル）をクリック
+            if (selectedPiece) {
+                // 盤内移動
+                if (isValidMove(selectedPiece.r, selectedPiece.c, r, c)) {
+                    executeMove(selectedPiece.r, selectedPiece.c, r, c);
+                    return;
+                }
+
+                // 脱出処理（自分のいるマスを再クリックで脱出）
+                if (r === selectedPiece.r && c === selectedPiece.c) {
+                    if (canExit(r, c)) {
+                        executeExit(r, c);
+                        return;
+                    }
+                }
+            }
+
+            // 駒選択
+            if (val === currentPlayer) {
+                if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+                    selectedPiece = null;
+                } else {
+                    selectedPiece = { r, c };
+                }
+                render();
+            } else {
+                selectedPiece = null;
+                render();
+            }
+        }
+
+        // 移動可能なマス計算
+        function getPossibleMoves(r, c) {
+            const moves = { boardMoves: [], canExit: false };
+            const p = board[r][c];
+
+            if (p === PLAYER_BLUE) {
+                // 右 (脱出チェック)
+                if (c + 1 < BOARD_SIZE) {
+                    if (board[r][c + 1] === 0) moves.boardMoves.push({ r: r, c: c + 1 });
+                } else {
+                    moves.canExit = true;
+                }
+                // 上
+                if (r - 1 >= 0 && board[r - 1][c] === 0) moves.boardMoves.push({ r: r - 1, c: c });
+                // 下
+                if (r + 1 < BOARD_SIZE && board[r + 1][c] === 0) moves.boardMoves.push({ r: r + 1, c: c });
+
+            } else if (p === PLAYER_RED) {
+                // 上 (脱出チェック)
+                if (r - 1 >= 0) {
+                    if (board[r - 1][c] === 0) moves.boardMoves.push({ r: r - 1, c: c });
+                } else {
+                    moves.canExit = true;
+                }
+                // 左
+                if (c - 1 >= 0 && board[r][c - 1] === 0) moves.boardMoves.push({ r: r, c: c - 1 });
+                // 右
+                if (c + 1 < BOARD_SIZE && board[r][c + 1] === 0) moves.boardMoves.push({ r: r, c: c + 1 });
+            }
+            return moves;
+        }
+
+        function showPossibleMoves(r, c) {
+            const moves = getPossibleMoves(r, c);
+
+            moves.boardMoves.forEach(m => {
+                const cell = document.querySelector(`.cell[data-r="${m.r}"][data-c="${m.c}"]`);
+                if (cell) cell.classList.add('highlight-move');
+            });
+
+            if (moves.canExit) {
+                const cell = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+                if (cell) {
+                    cell.classList.add('highlight-exit');
+                    cell.title = "クリックで脱出！";
+                }
+            }
+        }
+
+        function isValidMove(fromR, fromC, toR, toC) {
+            const moves = getPossibleMoves(fromR, fromC);
+            return moves.boardMoves.some(m => m.r === toR && m.c === toC);
+        }
+
+        function canExit(r, c) {
+            return getPossibleMoves(r, c).canExit;
+        }
+
+        function executeMove(fromR, fromC, toR, toC) {
+            board[toR][toC] = board[fromR][fromC];
+            board[fromR][fromC] = 0;
+            endTurn();
+        }
+
+        function executeExit(r, c) {
+            board[r][c] = 0;
+            endTurn();
+        }
+
+        function endTurn() {
+            selectedPiece = null;
+            if (checkWinCondition()) return;
+
+            currentPlayer = currentPlayer === PLAYER_BLUE ? PLAYER_RED : PLAYER_BLUE;
+            updateTurnDisplay();
+            render();
+
+            if (!hasLegalMoves(currentPlayer)) {
+                // ドッジェムのルール: 動けないプレイヤーの負け（相手の勝ち）
+                const winner = currentPlayer === PLAYER_BLUE ? PLAYER_RED : PLAYER_BLUE;
+                showWin(winner, "相手が動けなくなりました！（ブロック勝ち）");
+            } else {
+                checkComputerTurn();
+            }
+        }
+
+        function hasLegalMoves(player) {
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] === player) {
+                        const moves = getPossibleMoves(r, c);
+                        if (moves.boardMoves.length > 0 || moves.canExit) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function checkWinCondition() {
+            let blueCount = 0;
+            let redCount = 0;
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] === PLAYER_BLUE) blueCount++;
+                    if (board[r][c] === PLAYER_RED) redCount++;
+                }
+            }
+
+            if (blueCount === 0) {
+                showWin(PLAYER_BLUE, "全ての駒が脱出しました！");
+                return true;
+            }
+            if (redCount === 0) {
+                showWin(PLAYER_RED, "全ての駒が脱出しました！");
+                return true;
+            }
+            return false;
+        }
+
+        function showWin(winner, reason) {
+            render();
+            winModal.style.display = 'flex';
+            if (winner === PLAYER_BLUE) {
+                winMessage.textContent = "青 (BLUE) の勝ち！";
+                winMessage.style.color = "#3498db";
+            } else {
+                winMessage.textContent = "赤 (RED) の勝ち！";
+                winMessage.style.color = "#e74c3c";
+            }
+            winReason.textContent = reason;
+        }
+
+        // --- AI Loop & Logic ---
+
+        function checkComputerTurn() {
+            if (GAME_MODE === 'PvC' && currentPlayer === PLAYER_RED) {
+                isComputerThinking = true;
+                aiStatus.style.display = 'block';
+                // 少し待ってからAIの手を指す（UI描画更新のため）
+                setTimeout(makeComputerMove, 500);
+            }
+        }
+
+        function makeComputerMove() {
+            const moves = getAllPossibleMoves(PLAYER_RED);
+            if (moves.length > 0) {
+                // Minimaxで最善手を計算
+                const move = getBestMove(board, PLAYER_RED);
+
+                if (move) {
+                    if (move.isExit) {
+                        executeExit(move.from.r, move.from.c);
+                    } else {
+                        executeMove(move.from.r, move.from.c, move.to.r, move.to.c);
+                    }
+                } else {
+                    // 念のためランダムフォールバック（通常ここは通らないが）
+                    console.warn("Minimax returned null, falling back to random.");
+                    const randomMove = moves[Math.floor(Math.random() * moves.length)];
+                    if (randomMove.isExit) {
+                        executeExit(randomMove.from.r, randomMove.from.c);
+                    } else {
+                        executeMove(randomMove.from.r, randomMove.from.c, randomMove.to.r, randomMove.to.c);
+                    }
+                }
+            }
+
+            isComputerThinking = false;
+            aiStatus.style.display = 'none';
+        }
+
+        // AIのメインロジック（ミニマックス法）
+        function getBestMove(currentBoard, player) {
+            // 深さ設定
+            let maxDepth = 6;
+            if (BOARD_SIZE === 3) maxDepth = 9; // 3x3なら深読み可能
+            else if (BOARD_SIZE === 4) maxDepth = 6;
+            else if (BOARD_SIZE >= 5) maxDepth = 4; // 盤面が広いときは浅くする
+
+            // 初期呼び出し
+            const result = minimax(currentBoard, maxDepth, true, -Infinity, Infinity, player);
+            return result.move;
+        }
+
+        // ミニマックス法（再帰）
+        function minimax(boardState, depth, isMaximizing, alpha, beta, aiPlayer) {
+            const opponent = aiPlayer === PLAYER_RED ? PLAYER_BLUE : PLAYER_RED;
+
+            // 終了条件チェック
+            const winner = checkWinner(boardState);
+            if (winner !== null) {
+                if (winner === aiPlayer) return { score: 10000 + depth }; // 早い勝ちほど高評価
+                if (winner === opponent) return { score: -10000 - depth }; // 早い負けほど低評価
+                return { score: 0 };
+            }
+
+            if (depth === 0) {
+                return { score: evaluateBoard(boardState, aiPlayer) };
+            }
+
+            // 手番プレイヤーの設定
+            const currentPlayerForNode = isMaximizing ? aiPlayer : opponent;
+            const possibleMoves = getAllPossibleMovesForBoard(boardState, currentPlayerForNode);
+
+            // 手がない場合（動けない＝負け、相手の勝ち）
+            if (possibleMoves.length === 0) {
+                if (isMaximizing) return { score: -10000 }; // 自分が動けない -> 負け
+                else return { score: 10000 }; // 相手が動けない -> 勝ち
+            }
+
+            let bestMove = null;
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                for (let move of possibleMoves) {
+                    const newBoard = simulateMove(boardState, move);
+                    const evalResult = minimax(newBoard, depth - 1, false, alpha, beta, aiPlayer);
+                    if (evalResult.score > maxEval) {
+                        maxEval = evalResult.score;
+                        bestMove = move;
+                    }
+                    alpha = Math.max(alpha, evalResult.score);
+                    if (beta <= alpha) break; // βカット
+                }
+                // moveがnullの場合ランダム等の対策が必要だが、possibleMovesチェック済みなら通常は大丈夫
+                return { score: maxEval, move: bestMove || possibleMoves[0] };
+            } else {
+                let minEval = Infinity;
+                for (let move of possibleMoves) {
+                    const newBoard = simulateMove(boardState, move);
+                    const evalResult = minimax(newBoard, depth - 1, true, alpha, beta, aiPlayer);
+                    if (evalResult.score < minEval) {
+                        minEval = evalResult.score;
+                        bestMove = move;
+                    }
+                    beta = Math.min(beta, evalResult.score);
+                    if (beta <= alpha) break; // αカット
+                }
+                return { score: minEval, move: bestMove || possibleMoves[0] };
+            }
+        }
+
+        // 評価関数
+        function evaluateBoard(boardState, aiPlayer) {
+            let score = 0;
+            const opponent = aiPlayer === PLAYER_RED ? PLAYER_BLUE : PLAYER_RED;
+
+            score += evaluatePlayer(boardState, aiPlayer);
+            score -= evaluatePlayer(boardState, opponent);
+
+            return score;
+        }
+
+        function evaluatePlayer(boardState, player) {
+            let playerRating = 0;
+            let pieceCount = 0;
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (boardState[r][c] === player) {
+                        pieceCount++;
+
+                        // ゴールへの距離に応じたスコア
+                        if (player === PLAYER_BLUE) {
+                            // 青は右へ行きたい (cが大きいほど良い)
+                            playerRating += (c * 10);
+                        } else {
+                            // 赤は上へ行きたい (rが小さいほど良い)
+                            playerRating += ((BOARD_SIZE - 1 - r) * 10);
+                        }
+                    }
+                }
+            }
+
+            // 脱出した駒が多いほど良い
+            const initialPieces = BOARD_SIZE - 1;
+            const escapedPieces = initialPieces - pieceCount;
+            playerRating += escapedPieces * 1000;
+
+            return playerRating;
+        }
+
+        function simulateMove(currentBoard, move) {
+            const newBoard = currentBoard.map(row => [...row]);
+            if (move.isExit) {
+                newBoard[move.from.r][move.from.c] = 0;
+            } else {
+                newBoard[move.to.r][move.to.c] = newBoard[move.from.r][move.from.c];
+                newBoard[move.from.r][move.from.c] = 0;
+            }
+            return newBoard;
+        }
+
+        // AI用のヘルパー関数: 全ての手を取得 (現在の盤面用)
+        function getAllPossibleMoves(player) {
+            return getAllPossibleMovesForBoard(board, player);
+        }
+
+        // 仮想ボードでの全ての手を取得
+        function getAllPossibleMovesForBoard(boardState, player) {
+            const allMoves = [];
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (boardState[r][c] === player) {
+                        const moves = getPossibleMovesOnBoard(boardState, r, c, player);
+                        if (moves.canExit) {
+                            allMoves.push({ from: { r, c }, isExit: true });
+                        }
+                        moves.boardMoves.forEach(m => {
+                            allMoves.push({ from: { r, c }, to: m, isExit: false });
+                        });
+                    }
+                }
+            }
+            return allMoves;
+        }
+
+        function getPossibleMovesOnBoard(boardState, r, c, p) {
+            const moves = { boardMoves: [], canExit: false };
+
+            if (p === PLAYER_BLUE) {
+                if (c + 1 < BOARD_SIZE) {
+                    if (boardState[r][c + 1] === 0) moves.boardMoves.push({ r: r, c: c + 1 });
+                } else {
+                    moves.canExit = true;
+                }
+                if (r - 1 >= 0 && boardState[r - 1][c] === 0) moves.boardMoves.push({ r: r - 1, c: c });
+                if (r + 1 < BOARD_SIZE && boardState[r + 1][c] === 0) moves.boardMoves.push({ r: r + 1, c: c });
+
+            } else if (p === PLAYER_RED) {
+                if (r - 1 >= 0) {
+                    if (boardState[r - 1][c] === 0) moves.boardMoves.push({ r: r - 1, c: c });
+                } else {
+                    moves.canExit = true;
+                }
+                if (c - 1 >= 0 && boardState[r][c - 1] === 0) moves.boardMoves.push({ r: r, c: c - 1 });
+                if (c + 1 < BOARD_SIZE && boardState[r][c + 1] === 0) moves.boardMoves.push({ r: r, c: c + 1 });
+            }
+            return moves;
+        }
+
+        function checkWinner(boardState) {
+            let blueCount = 0;
+            let redCount = 0;
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (boardState[r][c] === PLAYER_BLUE) blueCount++;
+                    if (boardState[r][c] === PLAYER_RED) redCount++;
+                }
+            }
+            if (blueCount === 0) return PLAYER_BLUE;
+            if (redCount === 0) return PLAYER_RED;
+            return null;
+        }
+
+        // 初期ロード時にスタート
+        startGame();
+
+    </script>
+</body>
+
+</html>
